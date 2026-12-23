@@ -1,0 +1,6 @@
+{
+  "name": "NOVA",
+  "description": "Your Daily Window to the Future — AI-powered personal intelligence covering science, space, AI, finance, business, and world affairs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

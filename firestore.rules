@@ -1,0 +1,138 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCategory(cat) {
+      return cat is string && cat in ['BREAKING', 'SCIENCE', 'AI', 'SPACE', 'FINANCE', 'BUSINESS', 'POLITICS', 'TECH'];
+    }
+
+    function isValidAiStyle(style) {
+      return style is string && style in ['ELI10', 'HINGLISH', 'DETAIL', 'WHY_MATTERS', 'HOW_WORKS', 'WHAT_NEXT'];
+    }
+
+    function isValidBookmark(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 300 &&
+        data.summary is string && data.summary.size() <= 1200 &&
+        isValidCategory(data.category) &&
+        data.sourceName is string && data.sourceName.size() >= 1 && data.sourceName.size() <= 120 &&
+        data.sourceUrl is string && data.sourceUrl.size() >= 1 && data.sourceUrl.size() <= 1000 &&
+        data.publishedAtMillis is int && data.publishedAtMillis >= 0 &&
+        data.badge is string && data.badge.size() >= 1 && data.badge.size() <= 40 &&
+        (!('imageUrl' in data) || data.imageUrl == null || (data.imageUrl is string && data.imageUrl.size() <= 1000)) &&
+        (!('agencyTag' in data) || data.agencyTag == null || (data.agencyTag is string && data.agencyTag.size() <= 60)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidHistoryEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 300 &&
+        isValidCategory(data.category) &&
+        data.sourceName is string && data.sourceName.size() >= 1 && data.sourceName.size() <= 120 &&
+        data.sourceUrl is string && data.sourceUrl.size() >= 1 && data.sourceUrl.size() <= 1000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPreference(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.darkTheme is bool &&
+        isValidAiStyle(data.defaultAiStyle) &&
+        data.followedCategories is list &&
+        data.followedCategories.size() >= 1 &&
+        data.followedCategories.size() <= 8 &&
+        data.followedCategories[0] is string &&
+        data.observerCity is string && data.observerCity.size() >= 1 && data.observerCity.size() <= 80 &&
+        data.observerLat is number && data.observerLat >= -90 && data.observerLat <= 90 &&
+        data.observerLon is number && data.observerLon >= -180 && data.observerLon <= 180 &&
+        data.morningBriefingEnabled is bool &&
+        data.eveningSummaryEnabled is bool &&
+        data.morningHour is int && data.morningHour >= 0 && data.morningHour <= 23 &&
+        data.eveningHour is int && data.eveningHour >= 0 && data.eveningHour <= 23 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      // Bookmarks subcollection
+      match /bookmarks/{bookmarkId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(bookmarkId);
+        allow create: if isOwner(userId) &&
+          isValidId(bookmarkId) &&
+          incoming().keys().hasAll(['userId', 'title', 'summary', 'category', 'sourceName', 'sourceUrl', 'publishedAtMillis', 'badge', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'summary', 'category', 'sourceName', 'sourceUrl', 'publishedAtMillis', 'imageUrl', 'agencyTag', 'badge', 'createdAt', 'updatedAt']) &&
+          isValidBookmark(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(bookmarkId) &&
+          isValidBookmark(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'category', 'sourceName', 'sourceUrl', 'publishedAtMillis', 'imageUrl', 'agencyTag', 'badge', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(bookmarkId);
+      }
+
+      // Reading history subcollection
+      match /history/{articleId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(articleId);
+        allow create: if isOwner(userId) &&
+          isValidId(articleId) &&
+          incoming().keys().hasAll(['userId', 'title', 'category', 'sourceName', 'sourceUrl', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'category', 'sourceName', 'sourceUrl', 'createdAt', 'updatedAt']) &&
+          isValidHistoryEntry(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(articleId) &&
+          isValidHistoryEntry(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'sourceName', 'sourceUrl', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(articleId);
+      }
+
+      // Preferences subcollection (prefId = 'settings')
+      match /preferences/{prefId} {
+        allow get: if isOwner(userId) && prefId == 'settings';
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          prefId == 'settings' &&
+          incoming().keys().hasAll(['userId', 'darkTheme', 'defaultAiStyle', 'followedCategories', 'observerCity', 'observerLat', 'observerLon', 'morningBriefingEnabled', 'eveningSummaryEnabled', 'morningHour', 'eveningHour', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'darkTheme', 'defaultAiStyle', 'followedCategories', 'observerCity', 'observerLat', 'observerLon', 'morningBriefingEnabled', 'eveningSummaryEnabled', 'morningHour', 'eveningHour', 'createdAt', 'updatedAt']) &&
+          isValidPreference(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          prefId == 'settings' &&
+          isValidPreference(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['darkTheme', 'defaultAiStyle', 'followedCategories', 'observerCity', 'observerLat', 'observerLon', 'morningBriefingEnabled', 'eveningSummaryEnabled', 'morningHour', 'eveningHour', 'updatedAt']);
+        allow delete: if isOwner(userId) && prefId == 'settings';
+      }
+    }
+  }
+}

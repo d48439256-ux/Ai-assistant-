@@ -1,0 +1,74 @@
+{
+  "entities": {
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "Cloud-synced saved intelligence article or discovery owned by a single user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of owner" },
+        "title": { "type": "string", "description": "Article headline" },
+        "summary": { "type": "string", "description": "Article excerpt" },
+        "category": { "type": "string", "enum": ["BREAKING", "SCIENCE", "AI", "SPACE", "FINANCE", "BUSINESS", "POLITICS", "TECH"] },
+        "sourceName": { "type": "string", "description": "Publisher or API source name" },
+        "sourceUrl": { "type": "string", "description": "Original article URL" },
+        "publishedAtMillis": { "type": "integer", "description": "Published epoch milliseconds" },
+        "imageUrl": { "type": "string", "description": "Optional thumbnail URL" },
+        "agencyTag": { "type": "string", "description": "Optional space agency tag" },
+        "badge": { "type": "string", "description": "Data provenance badge name" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Submitted via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Submitted via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "title", "summary", "category", "sourceName", "sourceUrl", "publishedAtMillis", "badge", "createdAt", "updatedAt"]
+    },
+    "ReadHistoryEntry": {
+      "title": "ReadHistoryEntry",
+      "description": "Recently opened intelligence article tracked for the authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of owner" },
+        "title": { "type": "string", "description": "Article headline" },
+        "category": { "type": "string", "enum": ["BREAKING", "SCIENCE", "AI", "SPACE", "FINANCE", "BUSINESS", "POLITICS", "TECH"] },
+        "sourceName": { "type": "string", "description": "Publisher name" },
+        "sourceUrl": { "type": "string", "description": "Original article URL" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Submitted via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Submitted via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "title", "category", "sourceName", "sourceUrl", "createdAt", "updatedAt"]
+    },
+    "UserPreference": {
+      "title": "UserPreference",
+      "description": "Cloud-synced NOVA personalization settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of owner" },
+        "darkTheme": { "type": "boolean" },
+        "defaultAiStyle": { "type": "string", "enum": ["ELI10", "HINGLISH", "DETAIL", "WHY_MATTERS", "HOW_WORKS", "WHAT_NEXT"] },
+        "followedCategories": { "type": "array", "description": "Up to 8 category enum names" },
+        "observerCity": { "type": "string", "description": "City name for planet sky visibility" },
+        "observerLat": { "type": "number" },
+        "observerLon": { "type": "number" },
+        "morningBriefingEnabled": { "type": "boolean" },
+        "eveningSummaryEnabled": { "type": "boolean" },
+        "morningHour": { "type": "integer" },
+        "eveningHour": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Submitted via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Submitted via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "darkTheme", "defaultAiStyle", "followedCategories", "observerCity", "observerLat", "observerLon", "morningBriefingEnabled", "eveningSummaryEnabled", "morningHour", "eveningHour", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "User's saved news articles and discoveries."
+    },
+    "/users/{userId}/history/{articleId}": {
+      "schema": { "$ref": "#/entities/ReadHistoryEntry" },
+      "description": "User's previously read articles."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreference" },
+      "description": "User's synced NOVA settings document (prefId = 'settings')."
+    }
+  }
+}
